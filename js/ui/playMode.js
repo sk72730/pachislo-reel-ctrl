@@ -21,15 +21,17 @@ import {
    --------------------------------------------------------- */
 
 let handleTapReelFn = null;
+let onSpecModeShownFn = null;
 let pendingSpinLogs = [];
 let activeStatsTab = "stats"; // "stats" | "spec"
 
-export function setPlayModeDependencies({ handleTapReel }) {
-  handleTapReelFn = handleTapReel;
+export function setPlayModeDependencies({ handleTapReel, onSpecModeShown } = {}) {
+  if (handleTapReel) handleTapReelFn = handleTapReel;
+  if (onSpecModeShown) onSpecModeShownFn = onSpecModeShown;
 }
 
 export function switchAppMode(mode) {
-  const nextMode = mode === "play" ? "play" : "verify";
+  const nextMode = mode === "play" ? "play" : (mode === "spec" ? "spec" : "verify");
   if (state.appMode === nextMode) {
     updateModeUI();
     return;
@@ -46,33 +48,59 @@ export function switchAppMode(mode) {
 
   saveStateToStorage();
   updateModeUI();
-  populateFlagSelect();
-  updateHudDisplay();
-  renderReelGrid();
+  if (nextMode !== "spec") {
+    populateFlagSelect();
+    updateHudDisplay();
+    renderReelGrid();
+  }
 }
 
 export function updateModeUI() {
-  const isPlay = state.appMode === "play";
+  const mode = state.appMode;
+  const isVerify = mode === "verify";
+  const isPlay = mode === "play";
+  const isSpec = mode === "spec";
   const play = state.play;
 
   const tabVerify = document.getElementById("mode-tab-verify");
   const tabPlay = document.getElementById("mode-tab-play");
+  const tabSpec = document.getElementById("mode-tab-spec");
   const verifyBar = document.getElementById("verify-controls-bar");
   const playBar = document.getElementById("play-controls-bar");
+  const reelWindow = document.getElementById("hud-reel-window");
+  const payoutRow = document.getElementById("hud-payout-row");
+  const reelMain = document.getElementById("reel-main-area");
+  const footer = document.getElementById("app-footer");
+  const specArea = document.getElementById("spec-lab-area");
 
   if (tabVerify) {
-    tabVerify.className = !isPlay
-      ? "py-1 rounded-lg bg-slate-800 text-white font-bold border border-slate-600 shadow-sm transition"
-      : "py-1 rounded-lg text-slate-400 hover:text-slate-200 font-semibold transition";
+    tabVerify.className = isVerify
+      ? "py-1 rounded-lg bg-slate-800 text-white font-bold border border-slate-600 shadow-sm transition truncate"
+      : "py-1 rounded-lg text-slate-400 hover:text-slate-200 font-semibold transition truncate";
   }
   if (tabPlay) {
     tabPlay.className = isPlay
-      ? "py-1 rounded-lg bg-gradient-to-r from-rose-600 to-amber-600 text-white font-bold shadow-sm transition"
-      : "py-1 rounded-lg text-slate-400 hover:text-slate-200 font-semibold transition";
+      ? "py-1 rounded-lg bg-gradient-to-r from-rose-600 to-amber-600 text-white font-bold shadow-sm transition truncate"
+      : "py-1 rounded-lg text-slate-400 hover:text-slate-200 font-semibold transition truncate";
+  }
+  if (tabSpec) {
+    tabSpec.className = isSpec
+      ? "py-1 rounded-lg bg-gradient-to-r from-sky-600 to-indigo-600 text-white font-bold shadow-sm transition truncate"
+      : "py-1 rounded-lg text-slate-400 hover:text-slate-200 font-semibold transition truncate";
   }
 
-  if (verifyBar) verifyBar.classList.toggle("hidden", isPlay);
+  if (verifyBar) verifyBar.classList.toggle("hidden", !isVerify);
   if (playBar) playBar.classList.toggle("hidden", !isPlay);
+  if (reelWindow) reelWindow.classList.toggle("hidden", isSpec);
+  if (payoutRow) payoutRow.classList.toggle("hidden", isSpec);
+  if (reelMain) reelMain.classList.toggle("hidden", isSpec);
+  if (footer) footer.classList.toggle("hidden", isSpec);
+  if (specArea) specArea.classList.toggle("hidden", !isSpec);
+
+  if (isSpec) {
+    if (onSpecModeShownFn) onSpecModeShownFn();
+    return;
+  }
 
   if (!isPlay) return;
 

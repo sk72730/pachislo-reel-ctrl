@@ -25,6 +25,16 @@ import {
   updateModeUI
 } from "./ui/playMode.js";
 import {
+  initSpecLabUI,
+  renderSpecLab,
+  switchSpecLabSubTab,
+  onSpecLabSettingChanged,
+  runSpecFastAction,
+  resetSpecFastSession,
+  runSpecOneDaySim,
+  runSpecBatchDiagnosis
+} from "./ui/specLab.js";
+import {
   openTableModal,
   switchTableTab,
   setLeftMatrixFilter,
@@ -89,6 +99,12 @@ Object.assign(window, {
   openPlayStatsModal,
   switchPlayStatsTab,
   resetPlayStats,
+  switchSpecLabSubTab,
+  onSpecLabSettingChanged,
+  runSpecFastAction,
+  resetSpecFastSession,
+  runSpecOneDaySim,
+  runSpecBatchDiagnosis,
   handleTapReel,
   clearSingleReel,
   resetReelTest,
@@ -144,7 +160,10 @@ Object.assign(window, {
 function initApp() {
   if (window.__reelSimInitialized) return;
   window.__reelSimInitialized = true;
-  setPlayModeDependencies({ handleTapReel });
+  setPlayModeDependencies({
+    handleTapReel,
+    onSpecModeShown: renderSpecLab
+  });
   setPlayModeHooks({
     onGameSettled: settlePlayGame,
     onSpinLog: recordSpinLog,
@@ -152,6 +171,7 @@ function initApp() {
   });
   loadStateFromStorage();
   setReelTapHandler(handleTapReel);
+  initSpecLabUI();
   updateModeUI();
   populateFlagSelect();
   updateHudDisplay();

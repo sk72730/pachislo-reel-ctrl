@@ -33,13 +33,16 @@
   <header class="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-slate-800 sticky-hud px-2.5 py-1.5">
     <div class="max-w-md mx-auto space-y-1.5">
 
-      <!-- 0行目: モード切替タブ (制御検証 / レバーON実戦) -->
-      <div class="grid grid-cols-2 gap-1 bg-slate-900/90 p-0.5 rounded-xl border border-slate-800 text-[11px]">
-        <button id="mode-tab-verify" onclick="switchAppMode('verify')" class="py-1 rounded-lg bg-slate-800 text-white font-bold border border-slate-600 shadow-sm transition">
-          🛠️ 制御検証
+      <!-- 0行目: モード切替タブ (制御検証 / レバーON実戦 / スペック検証) -->
+      <div class="grid grid-cols-3 gap-1 bg-slate-900/90 p-0.5 rounded-xl border border-slate-800 text-[11px]">
+        <button id="mode-tab-verify" onclick="switchAppMode('verify')" class="py-1 rounded-lg bg-slate-800 text-white font-bold border border-slate-600 shadow-sm transition truncate">
+          🛠️ 制御
         </button>
-        <button id="mode-tab-play" onclick="switchAppMode('play')" class="py-1 rounded-lg text-slate-400 hover:text-slate-200 font-semibold transition">
-          🎰 レバーON実戦
+        <button id="mode-tab-play" onclick="switchAppMode('play')" class="py-1 rounded-lg text-slate-400 hover:text-slate-200 font-semibold transition truncate">
+          🎰 実戦
+        </button>
+        <button id="mode-tab-spec" onclick="switchAppMode('spec')" class="py-1 rounded-lg text-slate-400 hover:text-slate-200 font-semibold transition truncate">
+          📈 スペック
         </button>
       </div>
 
@@ -103,7 +106,7 @@
       </div>
 
       <!-- 2行目: 3×3 リール窓ディスプレイ（実機窓スタイル・常時フロート・固定高さ） -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-1.5 shadow-inner">
+      <div id="hud-reel-window" class="bg-slate-900/90 border border-slate-800 rounded-xl p-1.5 shadow-inner">
         
         <!-- 各リールの停止ステータス行（左・中・右） -->
         <div class="grid grid-cols-3 gap-1.5 mb-1 text-center font-mono text-[10px]">
@@ -151,7 +154,7 @@
       </div>
 
       <!-- 3行目: 入賞判定バッジ & 払出枚数（固定高さ・ガタつきなし） -->
-      <div class="h-6 flex items-center justify-between px-1 text-xs">
+      <div id="hud-payout-row" class="h-6 flex items-center justify-between px-1 text-xs">
         <div class="flex items-center gap-1.5 truncate">
           <span class="text-[10px] text-slate-400">判定:</span>
           <span id="payout-result-badge" class="px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-slate-900 text-slate-400 border border-slate-800 truncate">
@@ -172,7 +175,7 @@
   <!-- ===================================================================
        2. メイン操作エリア: 21コマ ダイレクトタップボード (3列並び)
        =================================================================== -->
-  <main class="max-w-md mx-auto px-2 pt-3">
+  <main id="reel-main-area" class="max-w-md mx-auto px-2 pt-3">
     
     <!-- カラムヘッダー（左・中・右） -->
     <div class="grid grid-cols-3 gap-2 mb-2 px-1 text-center font-mono text-xs font-bold text-slate-400">
@@ -198,9 +201,118 @@
   </main>
 
   <!-- ===================================================================
+       2B. スペック調整・出玉検証専用画面 (📈 スペック タブ選択時)
+       =================================================================== -->
+  <section id="spec-lab-area" class="hidden max-w-md mx-auto px-2.5 pt-2.5 pb-10 space-y-2.5">
+    <!-- 設定選択 & 現行スペック早見カード -->
+    <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-bold text-white flex items-center gap-1">
+          <span>📈</span> スペック検証ラボ
+        </span>
+        <div class="flex items-center gap-1.5">
+          <select id="spec-lab-setting" onchange="onSpecLabSettingChanged()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-amber-300 focus:outline-none">
+            <option value="1">設定1</option>
+            <option value="2">設定2</option>
+            <option value="3">設定3</option>
+            <option value="4">設定4</option>
+            <option value="5">設定5</option>
+            <option value="6" selected>設定6</option>
+          </select>
+          <button onclick="openPlayStatsModal()" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 active:bg-slate-700 text-sky-300 border border-sky-500/30">
+            📋 仕様表
+          </button>
+        </div>
+      </div>
+      <div id="spec-lab-spec-summary" class="p-2 rounded-lg bg-slate-950 border border-slate-800/80">
+        <!-- JSで動的生成 -->
+      </div>
+    </div>
+
+    <!-- サブタブ切替 -->
+    <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+      <button id="spec-subtab-fast" onclick="switchSpecLabSubTab('fast')" class="py-1.5 rounded-lg bg-rose-600 text-white font-bold shadow-sm transition">
+        ⚡ 結果プレイ
+      </button>
+      <button id="spec-subtab-day" onclick="switchSpecLabSubTab('day')" class="py-1.5 rounded-lg bg-slate-900 text-slate-400 border border-slate-800 font-semibold transition">
+        📉 1日グラフ
+      </button>
+      <button id="spec-subtab-batch" onclick="switchSpecLabSubTab('batch')" class="py-1.5 rounded-lg bg-slate-900 text-slate-400 border border-slate-800 font-semibold transition">
+        🏆 100日診断
+      </button>
+    </div>
+
+    <!-- サブビュー1: ⚡ 結果だけ高速プレイ -->
+    <div id="spec-view-fast" class="space-y-2.5">
+      <div id="spec-fast-status" class="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+        <!-- JSで動的生成 -->
+      </div>
+
+      <div class="grid grid-cols-4 gap-1.5 text-[11px] font-bold">
+        <button onclick="runSpecFastAction('1g')" class="py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 active:scale-95 text-white shadow">
+          1G回す
+        </button>
+        <button onclick="runSpecFastAction('10g')" class="py-2 rounded-xl bg-slate-800 active:bg-slate-700 text-white border border-slate-700">
+          +10G
+        </button>
+        <button onclick="runSpecFastAction('next_bonus')" class="py-2 rounded-xl bg-slate-800 active:bg-slate-700 text-amber-300 border border-amber-500/40">
+          次ボナまで
+        </button>
+        <button onclick="runSpecFastAction('bt_end')" class="py-2 rounded-xl bg-slate-800 active:bg-slate-700 text-cyan-300 border border-cyan-500/40">
+          BT決着まで
+        </button>
+      </div>
+
+      <div id="spec-fast-stats" class="grid grid-cols-2 gap-1.5">
+        <!-- JSで動的生成 -->
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between px-0.5">
+          <span class="text-[11px] font-bold text-slate-300">結果ログ (最新40件)</span>
+          <button onclick="resetSpecFastSession()" class="text-[10px] text-rose-300 hover:underline font-bold">
+            ↺ セッションリセット
+          </button>
+        </div>
+        <div id="spec-fast-logs" class="space-y-1 max-h-80 overflow-y-auto pr-0.5">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- サブビュー2: 📉 1日スランプグラフ -->
+    <div id="spec-view-day" class="hidden space-y-2.5">
+      <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+        <button onclick="runSpecOneDaySim(3000)" class="py-2 rounded-xl bg-slate-800 active:bg-slate-700 text-slate-100 border border-slate-700">
+          📉 3,000G 実行
+        </button>
+        <button onclick="runSpecOneDaySim(8000)" class="py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 active:scale-[0.98] text-white shadow">
+          📈 8,000G (1日) 実行
+        </button>
+      </div>
+      <div id="spec-day-content" class="space-y-2.5">
+        <!-- JSで動的生成 -->
+      </div>
+    </div>
+
+    <!-- サブビュー3: 🏆 100日複数日診断 -->
+    <div id="spec-view-batch" class="hidden space-y-2.5">
+      <button id="spec-batch-run-btn" onclick="runSpecBatchDiagnosis(100, 8000)" class="w-full py-2 rounded-xl text-xs font-black bg-gradient-to-r from-rose-600 to-amber-500 active:scale-[0.98] text-white shadow-lg transition">
+        🏆 設定1〜6 × 100日 (8,000G/日) 診断を実行
+      </button>
+      <div id="spec-batch-progress" class="hidden text-center text-[11px] font-mono text-amber-300 bg-slate-900 border border-amber-500/40 rounded-lg py-1.5">
+        集計中...
+      </div>
+      <div id="spec-batch-content" class="space-y-2">
+        <!-- JSで動的生成 -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================
        3. 下部固定アクションバー（設定・テーブル・クイック操作）
        =================================================================== -->
-  <footer class="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur border-t border-slate-800 p-1.5">
+  <footer id="app-footer" class="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur border-t border-slate-800 p-1.5">
     <div class="max-w-md mx-auto grid grid-cols-6 gap-1 text-[10px] font-semibold text-center">
       <button onclick="autoStopAll()" class="bg-slate-900 active:bg-slate-800 text-slate-300 border border-slate-800 py-2 rounded-xl transition truncate">
         🎲 適当

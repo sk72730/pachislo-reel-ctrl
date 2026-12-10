@@ -49,7 +49,7 @@ export function loadStateFromStorage() {
     const data = JSON.parse(raw);
     if (!data || typeof data !== "object") return false;
 
-    if (data.appMode === "verify" || data.appMode === "play") {
+    if (data.appMode === "verify" || data.appMode === "play" || data.appMode === "spec") {
       state.appMode = data.appMode;
     }
 
