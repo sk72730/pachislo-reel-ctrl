@@ -1,7 +1,6 @@
-import { PAYLINES } from "../constants.js";
 import { state } from "../state.js";
-import { mod21, getSymbolAt, isSubConditionMet, getSymbolBadgeStyle } from "../utils.js";
-import { calculateSlideForReel, isPatternMatchedOnLine } from "../engine.js";
+import { mod21, getSymbolAt, getSymbolBadgeStyle } from "../utils.js";
+import { calculateSlideForReel, evaluateHitsOnStopPositions } from "../engine.js";
 
 /* ---------------------------------------------------------
    モバイル画面描画（上部HUD ＆ 21コマタップボード ＆ 制御ログ）
@@ -18,6 +17,10 @@ export function renderReelGrid() {
   if (!container) return;
   container.innerHTML = "";
   const missPolicy = document.getElementById("sim-miss-policy").value;
+
+  const isPlay = state.appMode === "play";
+  const isPlayWaiting = isPlay && state.play.playPhase !== "SPINNING";
+  const hidePreview = isPlay && !state.play.revealInternal && state.play.playPhase !== "RESULT";
 
   for (let idx = 0; idx < 21; idx++) {
     const row = document.createElement("div");
@@ -41,11 +44,14 @@ export function renderReelGrid() {
         }
       }
 
-      // このコマを押した場合の予測スベリ数をリアルタイム算出
-      const simStopsForPreview = state.reelStopState.map((st, rIdx) =>
-        rIdx === r ? { stopped: false, pushPos: null, stopPos: null, slide: 0 } : st
-      );
-      const preview = calculateSlideForReel(r, idx, state.currentFlag, simStopsForPreview, missPolicy);
+      // このコマを押した場合の予測スベリ数をリアルタイム算出（シークレット時は計算・表示を抑制）
+      let preview = null;
+      if (!hidePreview) {
+        const simStopsForPreview = state.reelStopState.map((st, rIdx) =>
+          rIdx === r ? { stopped: false, pushPos: null, stopPos: null, slide: 0 } : st
+        );
+        preview = calculateSlideForReel(r, idx, state.currentFlag, simStopsForPreview, missPolicy);
+      }
 
       // 固定高さ h-12 にしてタップ時のガタつき（レイアウトシフト）を完全防止
       let cellClasses = `relative h-12 rounded-xl border px-2 flex flex-col justify-between transition select-none active:scale-95 cursor-pointer overflow-hidden `;
@@ -60,8 +66,18 @@ export function renderReelGrid() {
         cellClasses += `${style.bg} ${style.border} hover:brightness-110`;
       }
 
+      if (isPlayWaiting) {
+        cellClasses += " opacity-60";
+      }
+
       const numStr = idx < 10 ? `0${idx}` : `${idx}`;
-      const slideBadgeColor = preview.slide === 0 ? "text-slate-400" : preview.slide <= 2 ? "text-sky-300" : "text-amber-300";
+      let slideBadgeHtml;
+      if (hidePreview) {
+        slideBadgeHtml = `<span class="text-slate-500 font-bold">?</span>`;
+      } else {
+        const slideBadgeColor = preview.slide === 0 ? "text-slate-400" : preview.slide <= 2 ? "text-sky-300" : "text-amber-300";
+        slideBadgeHtml = `<span class="${slideBadgeColor} font-bold">${preview.slide}滑</span>`;
+      }
 
       const btn = document.createElement("button");
       btn.type = "button";
@@ -73,7 +89,7 @@ export function renderReelGrid() {
       btn.innerHTML = `
         <div class="flex items-center justify-between w-full text-[9px] pt-1 leading-none">
           <span class="text-slate-400 font-bold">${numStr}</span>
-          <span class="${slideBadgeColor} font-bold">${preview.slide}滑</span>
+          ${slideBadgeHtml}
         </div>
         <div class="text-center font-bold text-xs ${style.text} truncate leading-none">
           ${sym}
@@ -115,6 +131,8 @@ export function applySlotCellStyle(el, symbol, isMid) {
 
 export function updateHudDisplay() {
   const reelNames = ["左", "中", "右"];
+  const isVerify = state.appMode === "verify";
+
   for (let r = 0; r < 3; r++) {
     const st = state.reelStopState[r];
     const statusEl = document.getElementById(`hud-status-${r}`);
@@ -137,10 +155,11 @@ export function updateHudDisplay() {
       const slideColor = st.slide === 0 ? "text-slate-200" : st.slide <= 2 ? "text-sky-300" : "text-amber-300";
       const pushStr = st.pushPos < 10 ? `0${st.pushPos}` : `${st.pushPos}`;
       const stopStr = st.stopPos < 10 ? `0${st.stopPos}` : `${st.stopPos}`;
-      statusEl.innerHTML = `${reelNames[r]}: <span class="text-white">${pushStr}→${stopStr}</span> <span class="${slideColor}">(${st.slide}滑)</span> ↺`;
-      statusEl.className = "bg-rose-950/40 py-0.5 rounded border border-rose-500/50 text-rose-200 font-bold truncate select-none cursor-pointer active:scale-95 transition";
+      const resetIcon = isVerify ? " ↺" : "";
+      statusEl.innerHTML = `${reelNames[r]}: <span class="text-white">${pushStr}→${stopStr}</span> <span class="${slideColor}">(${st.slide}滑)</span>${resetIcon}`;
+      statusEl.className = `bg-rose-950/40 py-0.5 rounded border border-rose-500/50 text-rose-200 font-bold truncate select-none transition ${isVerify ? "cursor-pointer active:scale-95" : ""}`;
       if (colEl) {
-        colEl.className = "flex flex-col gap-0.5 text-center font-mono select-none cursor-pointer active:scale-95 transition";
+        colEl.className = `flex flex-col gap-0.5 text-center font-mono select-none transition ${isVerify ? "cursor-pointer active:scale-95" : ""}`;
       }
 
       const topSym = getSymbolAt(r, st.stopPos, -1);
@@ -158,6 +177,13 @@ export function updateHudDisplay() {
   const coins = document.getElementById("payout-coins");
 
   if (stoppedCount < 3) {
+    if (!isVerify && state.play.playPhase === "IDLE") {
+      badge.innerText = "レバーON待ち";
+      badge.className = "px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-slate-900 text-slate-400 border border-slate-800 truncate";
+      coins.innerText = "-- 枚";
+      return;
+    }
+
     const orderBadge = state.firstStoppedReel === null
       ? ""
       : (state.firstStoppedReel === 0 ? " [順押し]" : ` [${state.firstStoppedReel === 1 ? "中" : "右"}第1]`);
@@ -167,24 +193,26 @@ export function updateHudDisplay() {
     return;
   }
 
+  // 実戦モードの結果表示（精算サマリー優先）
+  if (!isVerify && state.play.playPhase === "RESULT" && state.play.lastGameSummary) {
+    const summary = state.play.lastGameSummary;
+    const summaryClasses = {
+      bt_start: "px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-gradient-to-r from-rose-600 to-amber-500 text-white border border-amber-300 shadow truncate",
+      bt_cont: "px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-gradient-to-r from-rose-600 to-amber-500 text-white border border-amber-300 shadow truncate",
+      bt_end: "px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-slate-800 text-cyan-200 border border-cyan-500/50 truncate",
+      bonus: "px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-emerald-700 text-white border border-emerald-400 shadow truncate",
+      hit: "px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-rose-600 text-white border border-rose-400 shadow truncate",
+      normal: "px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-slate-900 text-slate-400 border border-slate-800 truncate"
+    };
+    badge.innerText = summary.badgeText;
+    badge.className = summaryClasses[summary.kind] || summaryClasses.normal;
+    coins.innerText = summary.coinsText;
+    return;
+  }
+
   // 3リールすべて停止時の入賞判定（本来図柄 ＋ 条件を満たす代用図柄）
   const stopPositions = state.reelStopState.map(s => s.stopPos);
-  const hits = [];
-
-  for (const line of PAYLINES) {
-    for (const role of state.rolesMaster) {
-      if (isPatternMatchedOnLine(role.pattern, stopPositions, line)) {
-        hits.push({ role, line, isSub: false });
-      } else if (Array.isArray(role.substitutes)) {
-        for (const sub of role.substitutes) {
-          if (isSubConditionMet(sub, state.firstStoppedReel) && isPatternMatchedOnLine(sub.pattern, stopPositions, line)) {
-            hits.push({ role, line, isSub: true });
-            break;
-          }
-        }
-      }
-    }
-  }
+  const hits = evaluateHitsOnStopPositions(stopPositions, state.firstStoppedReel);
 
   if (hits.length === 0) {
     badge.innerText = "ハズレ (入賞なし)";
@@ -256,5 +284,6 @@ export function populateFlagSelect() {
   });
   sel.appendChild(grpCommon);
 
-  sel.value = state.currentFlag;
+  const hasCurrent = Array.from(sel.options).some(o => o.value === state.currentFlag);
+  sel.value = hasCurrent ? state.currentFlag : "hazure";
 }

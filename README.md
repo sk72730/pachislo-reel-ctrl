@@ -8,11 +8,14 @@
 - `css/style.css` — カスタムスタイル
 - `js/constants.js` — 図柄・初期リール配列・有効ライン・初期マスターデータ
 - `js/state.js` — アプリ全体で共有する状態管理
+- `js/storage.js` — `localStorage` 自動保存・自動復元
 - `js/utils.js` — 座標計算・共通ユーティリティ
 - `js/engine.js` — スベリ計算・優先度判定コアエンジン
-- `js/ui/` — HUD・シミュレータ操作・各種モーダルUI
+- `js/spec.js` — BT「1/2」スペック定義・65536分母レバーON抽選ロジック
+- `js/ui/` — HUD・制御検証・レバーON実戦・各種モーダルUI
 - `js/main.js` — 初期化・イベントハンドラ登録
-- `docs/spec.md` — 要件定義・仕様書
+- `docs/spec.md` — リール制御 要件定義・仕様書
+- `docs/bt_spec.md` — BT「1/2」スペック仕様書
 
 ## 動作方法
 

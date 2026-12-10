@@ -2,13 +2,15 @@ import {
   DEFAULT_REEL_STRIPS,
   getDefaultRolesMaster,
   getDefaultCommonFlags,
-  getDefaultSpecialRules
+  getDefaultSpecialRules,
+  createInitialPlayState
 } from "../constants.js";
 import { state } from "../state.js";
 import { toggleModal } from "../utils.js";
 import { saveStateToStorage, clearStorage } from "../storage.js";
 import { populateFlagSelect, updateHudDisplay, renderReelGrid } from "./hud.js";
 import { resetReelTest } from "./simulator.js";
+import { updateModeUI } from "./playMode.js";
 
 /* ---------------------------------------------------------
    JSONエクスポート・インポート ＆ 初期設定リセット管理
@@ -154,6 +156,7 @@ export function resetToDefaultData() {
   state.rolesMaster = getDefaultRolesMaster();
   state.commonFlags = getDefaultCommonFlags();
   state.specialRules = getDefaultSpecialRules();
+  state.play = createInitialPlayState();
 
   state.currentFlag = "replay";
   const sel = document.getElementById("sim-miss-policy");
@@ -161,6 +164,7 @@ export function resetToDefaultData() {
 
   resetReelTest();
   clearStorage();
+  updateModeUI();
   populateFlagSelect();
   showDataStatus("初期サンプル設定に戻しました（自動保存データも初期化しました）");
 }

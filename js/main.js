@@ -2,6 +2,7 @@ import { toggleModal } from "./utils.js";
 import { loadStateFromStorage } from "./storage.js";
 import { populateFlagSelect, updateHudDisplay, renderReelGrid, setReelTapHandler } from "./ui/hud.js";
 import {
+  setPlayModeHooks,
   handleTapReel,
   clearSingleReel,
   resetReelTest,
@@ -9,6 +10,20 @@ import {
   onFlagChanged,
   onPolicyChanged
 } from "./ui/simulator.js";
+import {
+  setPlayModeDependencies,
+  switchAppMode,
+  onPlaySettingChanged,
+  togglePlayReveal,
+  triggerLeverOn,
+  recordSpinLog,
+  settlePlayGame,
+  autoAlignPendingBonus,
+  openPlayStatsModal,
+  switchPlayStatsTab,
+  resetPlayStats,
+  updateModeUI
+} from "./ui/playMode.js";
 import {
   openTableModal,
   switchTableTab,
@@ -66,6 +81,14 @@ import {
    --------------------------------------------------------- */
 Object.assign(window, {
   toggleModal,
+  switchAppMode,
+  onPlaySettingChanged,
+  togglePlayReveal,
+  triggerLeverOn,
+  autoAlignPendingBonus,
+  openPlayStatsModal,
+  switchPlayStatsTab,
+  resetPlayStats,
   handleTapReel,
   clearSingleReel,
   resetReelTest,
@@ -121,8 +144,15 @@ Object.assign(window, {
 function initApp() {
   if (window.__reelSimInitialized) return;
   window.__reelSimInitialized = true;
+  setPlayModeDependencies({ handleTapReel });
+  setPlayModeHooks({
+    onGameSettled: settlePlayGame,
+    onSpinLog: recordSpinLog,
+    triggerLeverOn
+  });
   loadStateFromStorage();
   setReelTapHandler(handleTapReel);
+  updateModeUI();
   populateFlagSelect();
   updateHudDisplay();
   renderReelGrid();

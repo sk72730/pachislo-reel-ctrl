@@ -30,11 +30,21 @@
   <!-- ===================================================================
        1. 上部固定フロートHUD（実機3×3リール窓 ＆ ガタつき完全防止設計）
        =================================================================== -->
-  <header class="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-slate-800 sticky-hud px-2.5 py-2">
+  <header class="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-slate-800 sticky-hud px-2.5 py-1.5">
     <div class="max-w-md mx-auto space-y-1.5">
-      
-      <!-- 1行目: 成立フラグ選択 & リセット & ポリシー -->
-      <div class="flex items-center gap-1.5">
+
+      <!-- 0行目: モード切替タブ (制御検証 / レバーON実戦) -->
+      <div class="grid grid-cols-2 gap-1 bg-slate-900/90 p-0.5 rounded-xl border border-slate-800 text-[11px]">
+        <button id="mode-tab-verify" onclick="switchAppMode('verify')" class="py-1 rounded-lg bg-slate-800 text-white font-bold border border-slate-600 shadow-sm transition">
+          🛠️ 制御検証
+        </button>
+        <button id="mode-tab-play" onclick="switchAppMode('play')" class="py-1 rounded-lg text-slate-400 hover:text-slate-200 font-semibold transition">
+          🎰 レバーON実戦
+        </button>
+      </div>
+
+      <!-- 1行目A (検証モード): 成立フラグ選択 & リセット & ポリシー -->
+      <div id="verify-controls-bar" class="flex items-center gap-1.5">
         <div class="flex-1 min-w-0">
           <select id="sim-flag-select" onchange="onFlagChanged()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-rose-500 truncate">
             <!-- JSで動的生成 -->
@@ -50,6 +60,46 @@
         <button onclick="resetReelTest()" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-rose-300 border border-rose-500/40 px-2 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0">
           <span>↺</span> リセット
         </button>
+      </div>
+
+      <!-- 1行目B (レバーON実戦モード): 状態・設定・レバーON・ミニ統計 -->
+      <div id="play-controls-bar" class="hidden space-y-1">
+        <div class="flex items-center gap-1">
+          <span id="play-state-badge" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-900 text-slate-300 border border-slate-700 truncate">
+            通常時 0G
+          </span>
+          <select id="play-setting-select" onchange="onPlaySettingChanged()" class="bg-slate-900 border border-slate-700 rounded-lg px-1.5 py-1 text-[11px] font-bold text-amber-300 focus:outline-none shrink-0">
+            <option value="1">設定1</option>
+            <option value="2">設定2</option>
+            <option value="3">設定3</option>
+            <option value="4">設定4</option>
+            <option value="5">設定5</option>
+            <option value="6" selected>設定6</option>
+          </select>
+          <button id="play-reveal-btn" onclick="togglePlayReveal()" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-slate-400 border border-slate-700 shrink-0 transition">
+            🙈 内部:OFF
+          </button>
+          <button onclick="openPlayStatsModal()" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 active:bg-slate-700 text-sky-300 border border-sky-500/30 shrink-0 ml-auto">
+            📈 データ
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="play-lever-btn" onclick="triggerLeverOn()" class="flex-1 py-1.5 px-3 rounded-xl text-xs font-black bg-gradient-to-r from-rose-600 to-amber-500 active:scale-[0.98] text-white shadow-lg shadow-rose-950/50 transition">
+            🎰 レバーON (3枚掛)
+          </button>
+          <button id="play-align-btn" onclick="autoAlignPendingBonus()" class="hidden py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-emerald-600 active:bg-emerald-500 text-white border border-emerald-400 shadow shrink-0 transition">
+            🎯 揃える
+          </button>
+        </div>
+
+        <div id="play-mini-stats" class="flex items-center justify-between text-[10px] font-mono text-slate-400 px-0.5">
+          <!-- JSで動的生成 -->
+        </div>
+
+        <div id="play-internal-banner" class="hidden px-2 py-0.5 rounded bg-purple-950/60 border border-purple-500/40 text-[10px] font-mono text-purple-200 truncate">
+          <!-- 内部公開ON時のみ表示 -->
+        </div>
       </div>
 
       <!-- 2行目: 3×3 リール窓ディスプレイ（実機窓スタイル・常時フロート・固定高さ） -->
@@ -629,6 +679,48 @@
 
       <div class="p-2 border-t border-slate-800">
         <button onclick="toggleModal('modal-data')" class="w-full py-2 bg-slate-800 active:bg-slate-700 rounded-xl text-xs font-bold text-slate-200">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 実戦データ ＆ スペック表モーダル -->
+  <div id="modal-play-stats" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex flex-col justify-end p-2 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full mx-auto max-h-[90vh] flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between p-3.5 border-b border-slate-800">
+        <div>
+          <h3 class="text-xs font-bold text-white font-mono flex items-center gap-1.5">
+            <span>📈</span> 実戦データ ＆ BT「1/2」スペック表
+          </h3>
+          <p class="text-[10px] text-slate-400">65536分母抽選・BT継続50%(1/2)・0枚転落仕様</p>
+        </div>
+        <button onclick="toggleModal('modal-play-stats')" class="text-slate-400 hover:text-white text-base px-2">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 p-2 bg-slate-950 border-b border-slate-800 text-[11px] font-bold">
+        <button id="play-modal-tab-stats" onclick="switchPlayStatsTab('stats')" class="py-1.5 rounded-lg bg-rose-600 text-white transition">
+          実戦データ
+        </button>
+        <button id="play-modal-tab-spec" onclick="switchPlayStatsTab('spec')" class="py-1.5 rounded-lg bg-slate-900 text-slate-400 border border-slate-800 transition">
+          スペック表
+        </button>
+      </div>
+
+      <div id="play-modal-view-stats" class="overflow-y-auto p-3 space-y-3 bg-slate-950 flex-1">
+        <div id="play-stats-content" class="space-y-3">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+
+      <div id="play-modal-view-spec" class="hidden overflow-y-auto p-3 space-y-3 bg-slate-950 flex-1">
+        <div id="play-spec-content" class="space-y-3">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+
+      <div class="p-2 border-t border-slate-800">
+        <button onclick="toggleModal('modal-play-stats')" class="w-full py-2 bg-slate-800 active:bg-slate-700 rounded-xl text-xs font-bold text-slate-200">
           閉じる
         </button>
       </div>

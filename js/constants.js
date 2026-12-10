@@ -132,3 +132,34 @@ export function createEmptyStopState() {
     { stopped: false, pushPos: null, stopPos: null, slide: 0 }
   ];
 }
+
+export function createInitialPlayState() {
+  return {
+    setting: 6,
+    revealInternal: false,
+    playPhase: "IDLE", // "IDLE" | "SPINNING" | "RESULT"
+    machineState: "NORMAL", // "NORMAL" | "BT"
+    pendingBonus: null,
+    currentDraw: null,
+    lastGameSummary: null,
+    replayCharged: false,
+    btChain: 0,
+    btSetGames: 0,
+    btTotalCoins: 0,
+    stats: {
+      totalGames: 0,
+      normalGames: 0,
+      btGames: 0,
+      sinceLastBonusGames: 0,
+      totalIn: 0,
+      totalOut: 0,
+      firstHits: 0,
+      bigCount: 0,
+      regCount: 0,
+      btWinCount: 0,
+      btFallCount: 0,
+      maxBtChain: 0,
+      history: []
+    }
+  };
+}

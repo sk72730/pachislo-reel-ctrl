@@ -51,10 +51,19 @@ export function getAllAvailableSymbols() {
 }
 
 export function getFlagDisplayName(flagId) {
-  if (flagId === "hazure") return "【ハズレ】";
+  if (!flagId || flagId === "hazure") return "【ハズレ】";
   const r = state.rolesMaster.find(item => item.id === flagId);
   if (r) return r.name;
   const cf = state.commonFlags.find(item => item.id === flagId);
   if (cf) return `🔀 ${cf.name}`;
+  if (typeof flagId === "string" && flagId.startsWith("__dyn__:")) {
+    const parts = flagId.split(":");
+    const idStr = parts.slice(2).join(":");
+    const names = idStr
+      .split("+")
+      .filter(Boolean)
+      .map(id => state.rolesMaster.find(item => item.id === id)?.name || id);
+    return `🔀 ${names.join(" ＋ ")}`;
+  }
   return flagId;
 }

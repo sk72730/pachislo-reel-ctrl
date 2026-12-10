@@ -6,24 +6,40 @@ import { mod21, getSymbolAt, isSubConditionMet } from "./utils.js";
    コア制御ロジック：スベリ計算・優先度判定エンジン
    --------------------------------------------------------- */
 
+function sortRolesByPriorityRule(roles, priorityRule) {
+  const sorted = [...roles];
+  if (priorityRule === "bonus") {
+    sorted.sort((a, b) => (a.type === "bonus" ? -1 : 1) - (b.type === "bonus" ? -1 : 1));
+  } else if (priorityRule === "small") {
+    sorted.sort((a, b) => ((a.type === "small" || a.type === "replay") ? -1 : 1) - ((b.type === "small" || b.type === "replay") ? -1 : 1));
+  } else if (priorityRule === "payout") {
+    sorted.sort((a, b) => b.payout - a.payout);
+  }
+  return sorted;
+}
+
 export function resolveAllowedRoles(flagId) {
-  if (flagId === "hazure") return [];
+  if (!flagId || flagId === "hazure") return [];
   const single = state.rolesMaster.find(r => r.id === flagId);
   if (single) return [single];
 
   const cf = state.commonFlags.find(c => c.id === flagId);
-  if (!cf) return [];
-
-  const roles = cf.roleIds.map(id => state.rolesMaster.find(r => r.id === id)).filter(Boolean);
-  const sorted = [...roles];
-  if (cf.priorityRule === "bonus") {
-    sorted.sort((a, b) => (a.type === "bonus" ? -1 : 1) - (b.type === "bonus" ? -1 : 1));
-  } else if (cf.priorityRule === "small") {
-    sorted.sort((a, b) => ((a.type === "small" || a.type === "replay") ? -1 : 1) - ((b.type === "small" || b.type === "replay") ? -1 : 1));
-  } else if (cf.priorityRule === "payout") {
-    sorted.sort((a, b) => b.payout - a.payout);
+  if (cf) {
+    const roles = cf.roleIds.map(id => state.rolesMaster.find(r => r.id === id)).filter(Boolean);
+    return sortRolesByPriorityRule(roles, cf.priorityRule);
   }
-  return sorted;
+
+  // 動的複合フラグ: "__dyn__:<priorityRule>:<id1>+<id2>..."
+  if (typeof flagId === "string" && flagId.startsWith("__dyn__:")) {
+    const parts = flagId.split(":");
+    const priorityRule = parts[1] || "small";
+    const idStr = parts.slice(2).join(":");
+    const roleIds = idStr ? idStr.split("+").filter(Boolean) : [];
+    const roles = roleIds.map(id => state.rolesMaster.find(r => r.id === id)).filter(Boolean);
+    return sortRolesByPriorityRule(roles, priorityRule);
+  }
+
+  return [];
 }
 
 // ある有効ライン上で指定パターンが完成しているか判定（全リール停止後）
@@ -36,6 +52,29 @@ export function isPatternMatchedOnLine(pattern, stopPositions, line) {
     }
   }
   return true;
+}
+
+// 全5有効ライン×全登録役（本来図柄＋条件を満たす代用図柄）の入賞判定
+export function evaluateHitsOnStopPositions(stopPositions, firstStoppedReel = state.firstStoppedReel) {
+  if (!Array.isArray(stopPositions) || stopPositions.some(p => p === null || p === undefined)) {
+    return [];
+  }
+  const hits = [];
+  for (const line of PAYLINES) {
+    for (const role of state.rolesMaster) {
+      if (isPatternMatchedOnLine(role.pattern, stopPositions, line)) {
+        hits.push({ role, line, isSub: false });
+      } else if (Array.isArray(role.substitutes)) {
+        for (const sub of role.substitutes) {
+          if (isSubConditionMet(sub, firstStoppedReel) && isPatternMatchedOnLine(sub.pattern, stopPositions, line)) {
+            hits.push({ role, line, isSub: true });
+            break;
+          }
+        }
+      }
+    }
+  }
+  return hits;
 }
 
 // 部分停止状態において、指定パターンがまだ入賞し得る（テンパイ／成立途中）か判定

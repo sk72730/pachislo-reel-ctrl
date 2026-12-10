@@ -1,3 +1,4 @@
+import { createInitialPlayState } from "./constants.js";
 import { state } from "./state.js";
 
 /* ---------------------------------------------------------
@@ -14,6 +15,7 @@ export function buildPersistableData() {
   return {
     version: 4,
     savedAt: new Date().toISOString(),
+    appMode: state.appMode,
     currentFlag: state.currentFlag,
     firstStoppedReel: state.firstStoppedReel,
     missPolicy: policyEl ? policyEl.value : "min",
@@ -21,7 +23,8 @@ export function buildPersistableData() {
     rolesMaster: state.rolesMaster,
     commonFlags: state.commonFlags,
     specialRules: state.specialRules,
-    reelStopState: state.reelStopState
+    reelStopState: state.reelStopState,
+    play: state.play
   };
 }
 
@@ -45,6 +48,10 @@ export function loadStateFromStorage() {
     if (!raw) return false;
     const data = JSON.parse(raw);
     if (!data || typeof data !== "object") return false;
+
+    if (data.appMode === "verify" || data.appMode === "play") {
+      state.appMode = data.appMode;
+    }
 
     if (
       Array.isArray(data.reelStrips) &&
@@ -79,6 +86,20 @@ export function loadStateFromStorage() {
     }
     if (Array.isArray(data.reelStopState) && data.reelStopState.length === 3) {
       state.reelStopState = data.reelStopState;
+    }
+
+    if (data.play && typeof data.play === "object") {
+      const defaults = createInitialPlayState();
+      const loadedStats = data.play.stats && typeof data.play.stats === "object" ? data.play.stats : {};
+      state.play = {
+        ...defaults,
+        ...data.play,
+        stats: {
+          ...defaults.stats,
+          ...loadedStats,
+          history: Array.isArray(loadedStats.history) ? loadedStats.history : []
+        }
+      };
     }
     return true;
   } catch (err) {
