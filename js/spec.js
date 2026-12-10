@@ -32,19 +32,21 @@ export const SPEC_CONFIG = {
     continueRatePct: 50.0
   },
   triggerWeights: [
-    { id: "solo", label: "単独", weight: 40 },
-    { id: "reach", label: "リーチ目役重複", weight: 30 },
-    { id: "cherry", label: "チェリー重複", weight: 15 },
-    { id: "watermelon", label: "スイカ重複", weight: 10 },
+    { id: "reach", label: "リーチ目役重複", weight: 50 },
+    { id: "solo", label: "単独", weight: 15 },
+    { id: "bell", label: "ベル重複", weight: 10 },
+    { id: "hazure_overlap", label: "ハズレ目重複", weight: 10 },
+    { id: "cherry", label: "チェリー重複", weight: 5 },
+    { id: "watermelon", label: "スイカ重複", weight: 5 },
     { id: "replay", label: "リプレイ重複", weight: 5 }
   ],
   settings: [
-    { level: 1, bonusWeight: 296, approxCombined: "1/221.4", approxBig: "1/442.8", approxReg: "1/442.8", simRtp: 97.2, realRtp: 97.5 },
-    { level: 2, bonusWeight: 312, approxCombined: "1/210.1", approxBig: "1/420.1", approxReg: "1/420.1", simRtp: 99.5, realRtp: 99.5 },
-    { level: 3, bonusWeight: 332, approxCombined: "1/197.4", approxBig: "1/394.8", approxReg: "1/394.8", simRtp: 102.3, realRtp: 102.0 },
-    { level: 4, bonusWeight: 352, approxCombined: "1/186.2", approxBig: "1/372.4", approxReg: "1/372.4", simRtp: 105.0, realRtp: 104.4 },
-    { level: 5, bonusWeight: 372, approxCombined: "1/176.2", approxBig: "1/352.3", approxReg: "1/352.3", simRtp: 107.8, realRtp: 106.7 },
-    { level: 6, bonusWeight: 392, approxCombined: "1/167.2", approxBig: "1/334.4", approxReg: "1/334.4", simRtp: 110.5, realRtp: 109.0 }
+    { level: 1, bonusWeight: 300, approxCombined: "1/218.5", approxBig: "1/436.9", approxReg: "1/436.9", simRtp: 98.0, realRtp: 98.2 },
+    { level: 2, bonusWeight: 320, approxCombined: "1/204.8", approxBig: "1/409.6", approxReg: "1/409.6", simRtp: 100.7, realRtp: 100.6 },
+    { level: 3, bonusWeight: 344, approxCombined: "1/190.5", approxBig: "1/381.0", approxReg: "1/381.0", simRtp: 104.1, realRtp: 103.6 },
+    { level: 4, bonusWeight: 368, approxCombined: "1/178.1", approxBig: "1/356.2", approxReg: "1/356.2", simRtp: 107.4, realRtp: 106.4 },
+    { level: 5, bonusWeight: 396, approxCombined: "1/165.5", approxBig: "1/331.0", approxReg: "1/331.0", simRtp: 111.2, realRtp: 109.6 },
+    { level: 6, bonusWeight: 424, approxCombined: "1/154.6", approxBig: "1/309.1", approxReg: "1/309.1", simRtp: 114.9, realRtp: 112.7 }
   ]
 };
 
@@ -124,6 +126,12 @@ function buildBonusDrawResult(bonusInfo, rng) {
       bonusInfo.roleId === "blue7" ? "reach_2" : "reach_3";
     const reachId = findRoleIdByFallback(preferredReach, "special");
     controlFlagId = resolveControlFlagId([bonusInfo.roleId, reachId], "bonus");
+  } else if (trigger.id === "bell") {
+    const smallId = findRoleIdByFallback("bell", "small");
+    controlFlagId = resolveControlFlagId([smallId, bonusInfo.roleId], "small");
+  } else if (trigger.id === "hazure_overlap") {
+    // 成立ゲームはハズレ目停止（ボーナスは次G持ち越し）
+    controlFlagId = "hazure";
   } else if (trigger.id === "cherry") {
     const smallId = findRoleIdByFallback("cherry", "small");
     controlFlagId = resolveControlFlagId([smallId, bonusInfo.roleId], "small");
