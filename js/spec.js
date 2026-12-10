@@ -32,10 +32,10 @@ export const SPEC_CONFIG = {
     continueRatePct: 50.0
   },
   triggerWeights: [
-    { id: "reach", label: "リーチ目役重複", weight: 50 },
+    { id: "reach", label: "リーチ目役重複", weight: 60 },
     { id: "solo", label: "単独", weight: 15 },
-    { id: "bell", label: "ベル重複", weight: 10 },
-    { id: "hazure_overlap", label: "ハズレ目重複", weight: 10 },
+    { id: "bell", label: "ベル重複", weight: 5 },
+    { id: "hazure_overlap", label: "ハズレ目重複", weight: 5 },
     { id: "cherry", label: "チェリー重複", weight: 5 },
     { id: "watermelon", label: "スイカ重複", weight: 5 },
     { id: "replay", label: "リプレイ重複", weight: 5 }

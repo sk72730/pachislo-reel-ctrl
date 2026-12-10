@@ -653,7 +653,7 @@ export function renderPlayStatsModal() {
 
       <div class="p-2.5 bg-slate-900 rounded-xl border border-slate-800 text-[10px] font-mono text-slate-300">
         <div class="font-bold text-slate-200 mb-1">ボーナス当選契機内訳（通常・BT共通）</div>
-        <div>リーチ目1枚役 <b>50%</b> / 単独 <b>15%</b> / ベル <b>10%</b> / ハズレ目 <b>10%</b> / チェリー <b>5%</b> / スイカ <b>5%</b> / リプレイ <b>5%</b></div>
+        <div>リーチ目1枚役 <b>60%</b> / 単独 <b>15%</b> / ベル・ハズレ目・チェリー・スイカ・リプレイ 各 <b>5%</b></div>
       </div>
     `;
   }
