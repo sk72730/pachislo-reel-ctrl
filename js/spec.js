@@ -188,34 +188,8 @@ function resolveSmallRoleId(smallKey) {
   return findRoleIdByFallback(smallKey, "small");
 }
 
-function drawUniformNormalLottery(pendingBonus, rng) {
+function drawUniformNormalLottery(rng) {
   const smallKeys = ["bell", "watermelon", "cherry", "replay"];
-
-  // 持ち越し中は5種（4小役 + 成立中ボーナス単体）を完全均等 (各20%)
-  if (pendingBonus) {
-    const idx = Math.floor(rng() * 5);
-    if (idx < 4) {
-      const smallKey = smallKeys[idx];
-      const info = SPEC_CONFIG.normalSmall[smallKey];
-      const smallId = resolveSmallRoleId(smallKey);
-      return {
-        category: "small",
-        subCategory: smallKey,
-        triggerLabel: `[均等] ${info.label} (成立中)`,
-        controlFlagId: resolveControlFlagId([smallId, pendingBonus.roleId], "small"),
-        newPendingBonus: null,
-        isBtFall: false
-      };
-    }
-    return {
-      category: "hazure",
-      subCategory: "pending_bonus",
-      triggerLabel: `[均等] ボーナス成立中 (${pendingBonus.label})`,
-      controlFlagId: pendingBonus.roleId,
-      newPendingBonus: null,
-      isBtFall: false
-    };
-  }
 
   // 非持ち越し時は8種（ハズレ, ベル, スイカ, チェリー, リプレイ, 赤7, 青7, REG）を完全均等 (各12.5%)
   const outcomes = ["hazure", "bell", "watermelon", "cherry", "replay", "red7", "blue7", "reg"];
@@ -400,9 +374,9 @@ export function buildForcedDrawResult(forcedFlag, { machineState = "NORMAL", pen
 }
 
 export function drawLeverLottery({ settingLevel = 6, machineState = "NORMAL", pendingBonus = null, rng = Math.random } = {}) {
-  // テスト用特殊設定「設定T(均等)」かつ通常時は全役・ボーナス・契機を完全均等抽選
-  if (isUniformSetting(settingLevel) && machineState === "NORMAL") {
-    return drawUniformNormalLottery(pendingBonus, rng);
+  // テスト用特殊設定「設定T(均等)」かつ通常時・非持ち越し中のみ完全均等抽選（持ち越し中は通常設定と同一小役確率）
+  if (isUniformSetting(settingLevel) && machineState === "NORMAL" && !pendingBonus) {
+    return drawUniformNormalLottery(rng);
   }
 
   const smallTable = machineState === "BT" ? SPEC_CONFIG.btSmall : SPEC_CONFIG.normalSmall;
