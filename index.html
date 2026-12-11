@@ -78,6 +78,7 @@
             <option value="4">設定4</option>
             <option value="5">設定5</option>
             <option value="6" selected>設定6</option>
+            <option value="uniform">設定T(均等)</option>
           </select>
           <button id="play-reveal-btn" onclick="togglePlayReveal()" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-900 text-slate-400 border border-slate-700 shrink-0 transition">
             🙈 内部:OFF
@@ -91,9 +92,17 @@
           <button id="play-lever-btn" onclick="triggerLeverOn()" class="flex-1 py-1.5 px-3 rounded-xl text-xs font-black bg-gradient-to-r from-rose-600 to-amber-500 active:scale-[0.98] text-white shadow-lg shadow-rose-950/50 transition">
             🎰 レバーON (3枚掛)
           </button>
+          <button id="play-force-btn" onclick="openForceFlagModal()" class="py-1.5 px-2 rounded-xl text-[11px] font-bold bg-slate-800 active:bg-slate-700 text-purple-300 border border-purple-500/40 shrink-0 transition">
+            🎯 強制
+          </button>
           <button id="play-align-btn" onclick="autoAlignPendingBonus()" class="hidden py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-emerald-600 active:bg-emerald-500 text-white border border-emerald-400 shadow shrink-0 transition">
             🎯 揃える
           </button>
+        </div>
+
+        <div id="play-forced-banner" class="hidden flex items-center justify-between gap-2 px-2 py-0.5 rounded bg-purple-950/70 border border-purple-400/60 text-[10px] font-mono text-purple-200">
+          <span id="play-forced-banner-text" class="truncate"></span>
+          <button onclick="clearForcedFlag()" class="text-purple-300 hover:text-white font-bold shrink-0 px-1">✕ 解除</button>
         </div>
 
         <div id="play-mini-stats" class="flex items-center justify-between text-[10px] font-mono text-slate-400 px-0.5">
@@ -833,6 +842,87 @@
 
       <div class="p-2 border-t border-slate-800">
         <button onclick="toggleModal('modal-play-stats')" class="w-full py-2 bg-slate-800 active:bg-slate-700 rounded-xl text-xs font-bold text-slate-200">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 強制フラグ選択モーダル (実戦モードテスト用) -->
+  <div id="modal-force-flag" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex flex-col justify-end p-2 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full mx-auto max-h-[90vh] flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between p-3.5 border-b border-slate-800">
+        <div>
+          <h3 class="text-xs font-bold text-white font-mono flex items-center gap-1.5">
+            <span>🎯</span> 強制フラグ設定 (実戦テスト用)
+          </h3>
+          <p class="text-[10px] text-slate-400">次のレバーONで任意の役・重複契機・BT転落を成立させます</p>
+        </div>
+        <button onclick="toggleModal('modal-force-flag')" class="text-slate-400 hover:text-white text-base px-2">✕</button>
+      </div>
+
+      <div class="overflow-y-auto p-3 space-y-3 bg-slate-950 flex-1 text-xs">
+        <!-- オプション行 -->
+        <div class="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
+          <button id="force-sticky-btn" onclick="toggleForceSticky()" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 transition">
+            🔁 連続固定: OFF
+          </button>
+          <button id="force-autolever-btn" onclick="toggleForceAutoLever()" class="py-1.5 px-2 rounded-lg bg-emerald-600/30 text-emerald-200 border border-emerald-500/50 transition">
+            ⚡ 選択でレバーON
+          </button>
+          <button onclick="clearForcedFlag()" class="py-1.5 px-2 rounded-lg bg-slate-800 active:bg-slate-700 text-rose-300 border border-rose-500/40 transition">
+            ✕ 強制解除
+          </button>
+        </div>
+
+        <!-- 現在の予約状況 -->
+        <div id="force-current-status" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-400">
+          現在の強制設定: なし（通常抽選）
+        </div>
+
+        <!-- 1. 基本・BT専用 -->
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-bold text-slate-300">1. 基本役・BT転落</div>
+          <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+            <button onclick="applyForceBasicFlag('hazure')" class="py-1.5 px-2 rounded-lg bg-slate-900 active:bg-slate-800 text-slate-200 border border-slate-700">ハズレ</button>
+            <button onclick="applyForceBasicFlag('bell')" class="py-1.5 px-2 rounded-lg bg-amber-500/20 active:bg-amber-500/30 text-amber-200 border border-amber-500/40">🔔 ベル</button>
+            <button onclick="applyForceBasicFlag('watermelon')" class="py-1.5 px-2 rounded-lg bg-emerald-600/20 active:bg-emerald-600/30 text-emerald-200 border border-emerald-500/40">🍉 スイカ</button>
+            <button onclick="applyForceBasicFlag('cherry')" class="py-1.5 px-2 rounded-lg bg-pink-600/20 active:bg-pink-600/30 text-pink-200 border border-pink-500/40">🍒 チェリー</button>
+            <button onclick="applyForceBasicFlag('replay')" class="py-1.5 px-2 rounded-lg bg-cyan-600/20 active:bg-cyan-600/30 text-cyan-200 border border-cyan-500/40">🔄 リプレイ</button>
+            <button onclick="applyForceBasicFlag('bt_fall')" class="py-1.5 px-2 rounded-lg bg-slate-800 active:bg-slate-700 text-cyan-200 border border-cyan-500/50">💨 BT転落</button>
+          </div>
+        </div>
+
+        <!-- 2. ボーナス × 契機 指定 -->
+        <div class="space-y-1.5 pt-2 border-t border-slate-800">
+          <div class="text-[11px] font-bold text-slate-300">2. ボーナス × 当選契機</div>
+          <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+            <button id="force-bonus-red7" onclick="selectForceBonusTarget('red7')" class="py-1.5 rounded-lg bg-rose-600 text-white border border-rose-400 transition">赤7 BIG</button>
+            <button id="force-bonus-blue7" onclick="selectForceBonusTarget('blue7')" class="py-1.5 rounded-lg bg-slate-900 text-sky-300 border border-slate-700 transition">青7 BIG</button>
+            <button id="force-bonus-reg" onclick="selectForceBonusTarget('reg')" class="py-1.5 rounded-lg bg-slate-900 text-zinc-200 border border-slate-700 transition">黒BAR REG</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold pt-1">
+            <button onclick="applyForceBonusTrigger('reach')" class="py-1.5 px-2 rounded-lg bg-purple-600/25 active:bg-purple-600/40 text-purple-200 border border-purple-500/40">⚡ リーチ目役重複</button>
+            <button onclick="applyForceBonusTrigger('solo')" class="py-1.5 px-2 rounded-lg bg-rose-600/25 active:bg-rose-600/40 text-rose-200 border border-rose-500/40">✨ 単独成立</button>
+            <button onclick="applyForceBonusTrigger('bell')" class="py-1.5 px-2 rounded-lg bg-amber-500/20 active:bg-amber-500/30 text-amber-200 border border-amber-500/40">🔔 ベル重複</button>
+            <button onclick="applyForceBonusTrigger('hazure_overlap')" class="py-1.5 px-2 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 border border-slate-600">👻 ハズレ目重複</button>
+            <button onclick="applyForceBonusTrigger('cherry')" class="py-1.5 px-2 rounded-lg bg-pink-600/20 active:bg-pink-600/30 text-pink-200 border border-pink-500/40">🍒 チェリー重複</button>
+            <button onclick="applyForceBonusTrigger('watermelon')" class="py-1.5 px-2 rounded-lg bg-emerald-600/20 active:bg-emerald-600/30 text-emerald-200 border border-emerald-500/40">🍉 スイカ重複</button>
+            <button onclick="applyForceBonusTrigger('replay')" class="col-span-2 py-1.5 px-2 rounded-lg bg-cyan-600/20 active:bg-cyan-600/30 text-cyan-200 border border-cyan-500/40">🔄 リプレイ重複</button>
+          </div>
+        </div>
+
+        <!-- 3. 登録済み 役・共通フラグ -->
+        <div class="space-y-1.5 pt-2 border-t border-slate-800">
+          <div class="text-[11px] font-bold text-slate-300">3. 登録済み 役・共通フラグ (カスタム含む)</div>
+          <div id="force-custom-list" class="space-y-1">
+            <!-- JSで動的生成 -->
+          </div>
+        </div>
+      </div>
+
+      <div class="p-2 border-t border-slate-800">
+        <button onclick="toggleModal('modal-force-flag')" class="w-full py-2 bg-slate-800 active:bg-slate-700 rounded-xl text-xs font-bold text-slate-200">
           閉じる
         </button>
       </div>

@@ -7,7 +7,14 @@ import {
   canPullRoleAtStop,
   isPatternMatchedOnLine
 } from "../engine.js";
-import { SPEC_CONFIG, drawLeverLottery, getSettingConfig } from "../spec.js";
+import {
+  SPEC_CONFIG,
+  UNIFORM_SETTING_ID,
+  isUniformSetting,
+  drawLeverLottery,
+  buildForcedDrawResult,
+  getSettingConfig
+} from "../spec.js";
 import { saveStateToStorage } from "../storage.js";
 import {
   populateFlagSelect,
@@ -106,7 +113,9 @@ export function updateModeUI() {
 
   // 設定セレクト同期
   const settingSel = document.getElementById("play-setting-select");
-  if (settingSel) settingSel.value = String(play.setting || 6);
+  if (settingSel) {
+    settingSel.value = isUniformSetting(play.setting) ? UNIFORM_SETTING_ID : String(play.setting || 6);
+  }
 
   // 状態バッジ更新
   const stateBadge = document.getElementById("play-state-badge");
@@ -144,6 +153,30 @@ export function updateModeUI() {
     } else {
       leverBtn.innerText = play.replayCharged ? "🎰 レバーON (REPLAY)" : "🎰 レバーON (3枚掛)";
       leverBtn.className = "flex-1 py-1.5 px-3 rounded-xl text-xs font-black bg-gradient-to-r from-rose-600 to-amber-500 active:scale-[0.98] text-white shadow-lg shadow-rose-950/50 transition";
+    }
+  }
+
+  // 強制フラグボタン ＆ 予約バナー
+  const forceBtn = document.getElementById("play-force-btn");
+  if (forceBtn) {
+    if (play.forcedFlag) {
+      forceBtn.innerText = "🎯 強制中";
+      forceBtn.className = "py-1.5 px-2 rounded-xl text-[11px] font-bold bg-purple-600/40 active:bg-purple-600/60 text-purple-100 border border-purple-400 ring-1 ring-purple-400/60 shrink-0 transition";
+    } else {
+      forceBtn.innerText = "🎯 強制";
+      forceBtn.className = "py-1.5 px-2 rounded-xl text-[11px] font-bold bg-slate-800 active:bg-slate-700 text-purple-300 border border-purple-500/40 shrink-0 transition";
+    }
+  }
+
+  const forcedBanner = document.getElementById("play-forced-banner");
+  const forcedBannerText = document.getElementById("play-forced-banner-text");
+  if (forcedBanner && forcedBannerText) {
+    if (play.forcedFlag) {
+      const modeTag = play.forcedSticky ? "連続" : "1回";
+      forcedBannerText.innerText = `⚡ 強制予約(${modeTag}): ${play.forcedFlag.label}`;
+      forcedBanner.classList.remove("hidden");
+    } else {
+      forcedBanner.classList.add("hidden");
     }
   }
 
@@ -188,7 +221,11 @@ export function updateModeUI() {
 export function onPlaySettingChanged() {
   const sel = document.getElementById("play-setting-select");
   if (!sel) return;
-  state.play.setting = Math.max(1, Math.min(6, parseInt(sel.value, 10) || 6));
+  if (sel.value === UNIFORM_SETTING_ID) {
+    state.play.setting = UNIFORM_SETTING_ID;
+  } else {
+    state.play.setting = Math.max(1, Math.min(6, parseInt(sel.value, 10) || 6));
+  }
   saveStateToStorage();
   updateModeUI();
 }
@@ -224,12 +261,23 @@ export function triggerLeverOn() {
     play.stats.normalGames += 1;
   }
 
-  // 65536分母抽選
-  const draw = drawLeverLottery({
-    settingLevel: play.setting,
-    machineState: play.machineState,
-    pendingBonus: play.pendingBonus
-  });
+  // 強制フラグ優先判定、無ければ通常65536分母抽選（設定T時は通常時全役均等）
+  let draw;
+  if (play.forcedFlag) {
+    draw = buildForcedDrawResult(play.forcedFlag, {
+      machineState: play.machineState,
+      pendingBonus: play.pendingBonus
+    });
+    if (!play.forcedSticky) {
+      play.forcedFlag = null;
+    }
+  } else {
+    draw = drawLeverLottery({
+      settingLevel: play.setting,
+      machineState: play.machineState,
+      pendingBonus: play.pendingBonus
+    });
+  }
 
   if (draw.newPendingBonus) {
     play.pendingBonus = draw.newPendingBonus;
@@ -545,7 +593,11 @@ export function renderPlayStatsModal() {
     const btResolved = s.btWinCount + s.btFallCount;
     const btContRate = btResolved > 0 ? `${((s.btWinCount / btResolved) * 100).toFixed(1)}%` : "--.-%";
     const avgBtStay = btResolved > 0 ? `${(s.btGames / btResolved).toFixed(1)}G` : "--.-G";
-    const cfg = getSettingConfig(state.play.setting);
+    const isUniform = isUniformSetting(state.play.setting);
+    const cfg = isUniform ? null : getSettingConfig(state.play.setting);
+    const settingLabelHtml = isUniform
+      ? `設定T(均等) <span class="text-purple-300">(テスト用)</span>`
+      : `設定${cfg.level} <span class="text-amber-300">(${cfg.simRtp}%)</span>`;
 
     const historyHtml = s.history.length === 0
       ? `<div class="text-slate-500 italic text-center py-4">まだ当選・BT履歴はありません</div>`
@@ -578,7 +630,7 @@ export function renderPlayStatsModal() {
       <div class="grid grid-cols-2 gap-2 text-xs">
         <div class="p-2.5 bg-slate-900 rounded-xl border border-slate-800">
           <div class="text-[10px] text-slate-400">設定 / 理論機械割</div>
-          <div class="font-mono font-bold text-white mt-0.5">設定${cfg.level} <span class="text-amber-300">(${cfg.simRtp}%)</span></div>
+          <div class="font-mono font-bold text-white mt-0.5">${settingLabelHtml}</div>
         </div>
         <div class="p-2.5 bg-slate-900 rounded-xl border border-slate-800">
           <div class="text-[10px] text-slate-400">実測差枚 / 機械割</div>
@@ -616,7 +668,7 @@ export function renderPlayStatsModal() {
 
   if (specContainer) {
     const settingRows = SPEC_CONFIG.settings.map(row => {
-      const isCur = row.level === state.play.setting;
+      const isCur = !isUniformSetting(state.play.setting) && row.level === state.play.setting;
       return `
         <tr class="${isCur ? "bg-rose-950/40 text-white font-bold" : "text-slate-300"}">
           <td class="py-1.5 px-2 text-center">設定${row.level}</td>
@@ -690,9 +742,13 @@ export function renderPlayStatsModal() {
 export function resetPlayStats() {
   const prevSetting = state.play.setting;
   const prevReveal = state.play.revealInternal;
+  const prevSticky = state.play.forcedSticky;
+  const prevAutoLever = state.play.forcedAutoLever;
   state.play = createInitialPlayState();
   state.play.setting = prevSetting;
   state.play.revealInternal = prevReveal;
+  state.play.forcedSticky = prevSticky;
+  state.play.forcedAutoLever = prevAutoLever;
   state.firstStoppedReel = null;
   state.reelStopState = createEmptyStopState();
   pendingSpinLogs = [];
@@ -702,4 +758,163 @@ export function resetPlayStats() {
   updateHudDisplay();
   renderReelGrid();
   renderPlayStatsModal();
+}
+
+/* ---------------------------------------------------------
+   強制フラグ選択モーダル (実戦テスト用)
+   --------------------------------------------------------- */
+
+let selectedForceBonusRoleId = "red7";
+
+export function openForceFlagModal() {
+  renderForceFlagModal();
+  toggleModal("modal-force-flag");
+}
+
+export function renderForceFlagModal() {
+  const play = state.play;
+
+  const stickyBtn = document.getElementById("force-sticky-btn");
+  if (stickyBtn) {
+    stickyBtn.innerText = play.forcedSticky ? "🔁 連続固定: ON" : "🔁 連続固定: OFF";
+    stickyBtn.className = play.forcedSticky
+      ? "py-1.5 px-2 rounded-lg bg-purple-600/40 text-purple-100 border border-purple-400 transition"
+      : "py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 transition";
+  }
+
+  const autoBtn = document.getElementById("force-autolever-btn");
+  if (autoBtn) {
+    autoBtn.innerText = play.forcedAutoLever ? "⚡ 選択でレバーON" : "⏸ 次レバー予約のみ";
+    autoBtn.className = play.forcedAutoLever
+      ? "py-1.5 px-2 rounded-lg bg-emerald-600/30 text-emerald-200 border border-emerald-500/50 transition"
+      : "py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 transition";
+  }
+
+  const statusEl = document.getElementById("force-current-status");
+  if (statusEl) {
+    if (play.forcedFlag) {
+      const modeTag = play.forcedSticky ? "連続固定" : "次の1回のみ";
+      statusEl.innerHTML = `<span class="text-purple-200 font-bold">予約中 (${modeTag}): ${play.forcedFlag.label}</span>`;
+      statusEl.className = "p-2 rounded-lg bg-purple-950/60 border border-purple-500/50 text-[10px] font-mono";
+    } else {
+      statusEl.innerText = "現在の強制設定: なし（通常抽選）";
+      statusEl.className = "p-2 rounded-lg bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-400";
+    }
+  }
+
+  [
+    { id: "red7", elId: "force-bonus-red7", activeCls: "py-1.5 rounded-lg bg-rose-600 text-white border border-rose-400 transition", idleCls: "py-1.5 rounded-lg bg-slate-900 text-rose-300 border border-slate-700 transition" },
+    { id: "blue7", elId: "force-bonus-blue7", activeCls: "py-1.5 rounded-lg bg-sky-600 text-white border border-sky-400 transition", idleCls: "py-1.5 rounded-lg bg-slate-900 text-sky-300 border border-slate-700 transition" },
+    { id: "reg", elId: "force-bonus-reg", activeCls: "py-1.5 rounded-lg bg-zinc-700 text-white border border-zinc-400 transition", idleCls: "py-1.5 rounded-lg bg-slate-900 text-zinc-200 border border-slate-700 transition" }
+  ].forEach(item => {
+    const el = document.getElementById(item.elId);
+    if (!el) return;
+    el.className = selectedForceBonusRoleId === item.id ? item.activeCls : item.idleCls;
+  });
+
+  const customList = document.getElementById("force-custom-list");
+  if (customList) {
+    const roleBtns = state.rolesMaster.map(r => {
+      const escaped = r.id.replace(/'/g, "\\'");
+      return `
+        <button onclick="applyForceCustomFlag('${escaped}')" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-900 active:bg-slate-800 border border-slate-800 flex items-center justify-between gap-2">
+          <span class="font-bold text-slate-200 truncate">${r.name}</span>
+          <span class="text-[10px] font-mono text-slate-400 shrink-0">${r.pattern.join("-")}</span>
+        </button>
+      `;
+    }).join("");
+
+    const commonBtns = state.commonFlags.map(cf => {
+      const escaped = cf.id.replace(/'/g, "\\'");
+      return `
+        <button onclick="applyForceCustomFlag('${escaped}')" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-900 active:bg-slate-800 border border-purple-500/30 flex items-center justify-between gap-2">
+          <span class="font-bold text-purple-200 truncate">🔀 ${cf.name}</span>
+          <span class="text-[10px] font-mono text-purple-300 shrink-0">重複</span>
+        </button>
+      `;
+    }).join("");
+
+    customList.innerHTML = roleBtns + commonBtns;
+  }
+}
+
+export function selectForceBonusTarget(roleId) {
+  selectedForceBonusRoleId = roleId;
+  renderForceFlagModal();
+}
+
+export function toggleForceSticky() {
+  state.play.forcedSticky = !state.play.forcedSticky;
+  saveStateToStorage();
+  updateModeUI();
+  renderForceFlagModal();
+}
+
+export function toggleForceAutoLever() {
+  state.play.forcedAutoLever = !state.play.forcedAutoLever;
+  saveStateToStorage();
+  renderForceFlagModal();
+}
+
+function commitForcedFlag(forcedObj) {
+  state.play.forcedFlag = forcedObj;
+  saveStateToStorage();
+
+  const modalEl = document.getElementById("modal-force-flag");
+  if (modalEl) modalEl.classList.add("hidden");
+
+  if (state.play.forcedAutoLever && state.play.playPhase !== "SPINNING") {
+    triggerLeverOn();
+  } else {
+    updateModeUI();
+  }
+}
+
+export function applyForceBasicFlag(key) {
+  const labels = {
+    hazure: "ハズレ",
+    bell: "ベル",
+    watermelon: "スイカ",
+    cherry: "チェリー",
+    replay: "リプレイ",
+    bt_fall: "BT転落(0枚)"
+  };
+  commitForcedFlag({
+    mode: "basic",
+    key,
+    label: labels[key] || key
+  });
+}
+
+export function applyForceBonusTrigger(triggerId) {
+  const bonusLabels = {
+    red7: "赤7 BIG",
+    blue7: "青7 BIG",
+    reg: "黒BAR REG"
+  };
+  const trig = SPEC_CONFIG.triggerWeights.find(t => t.id === triggerId);
+  const bonusName = bonusLabels[selectedForceBonusRoleId] || selectedForceBonusRoleId;
+  const trigName = trig ? trig.label : triggerId;
+  commitForcedFlag({
+    mode: "bonus_trigger",
+    bonusRoleId: selectedForceBonusRoleId,
+    triggerId,
+    label: `${bonusName} (${trigName})`
+  });
+}
+
+export function applyForceCustomFlag(flagId) {
+  const label = getFlagDisplayName(flagId);
+  commitForcedFlag({
+    mode: "custom",
+    flagId,
+    label
+  });
+}
+
+export function clearForcedFlag() {
+  state.play.forcedFlag = null;
+  saveStateToStorage();
+  updateModeUI();
+  renderForceFlagModal();
 }
